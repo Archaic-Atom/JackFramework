@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
+import math
 import os
+import warnings
 from abc import ABCMeta, abstractmethod
+from typing import Optional
 
 import torch
+from torch.optim.lr_scheduler import OneCycleLR
 from torch import nn
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
@@ -143,13 +147,52 @@ class MetaOps(UserModel):
         # Finally, destroy the process group/backend
         self.__device_manager.cleanup()
 
-    def restore_model(self) -> None:
+    def restore_model(self) -> Optional[int]:
+        """Restore weights and optimizer, returning the saved epoch.
+
+        恢复权重和优化器，并返回保存的 epoch。
+
+        Returns:
+            Saved epoch or None when no checkpoint exists.
+            已保存的 epoch；无权重时为 None。
+        """
         checkpoint_path = ModelSaver.get_check_point_path(self.__args.modelDir)
         if checkpoint_path and os.path.isfile(checkpoint_path):
             checkpoint = ModelSaver.load_checkpoint(checkpoint_path, self.rank)
             self._restore_model_opt(checkpoint)
+            return checkpoint.get('epoch')
         else:
             log.warning('No checkpoint found; starting from scratch.')
+            return None
+
+    def align_resume_scheduler(self, start_epoch: int) -> None:
+        """Align a OneCycle schedule with a restored optimizer state.
+
+        将 OneCycle 调度器对齐到已恢复优化器的 epoch。
+
+        Args:
+            start_epoch: First epoch still to train. 尚待训练的首个 epoch。
+
+        Raises:
+            ValueError: On unsupported schedules or a learning-rate mismatch.
+                调度器不支持或学习率不一致。
+        """
+        for index, (scheduler, optimizer) in enumerate(zip(self._sch, self._opt)):
+            if scheduler is None:
+                continue
+            if not isinstance(scheduler, OneCycleLR):
+                raise ValueError(
+                    f'Resume currently supports OneCycleLR only; model {index}')
+            restored_lrs = [float(group['lr']) for group in optimizer.param_groups]
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', UserWarning)
+                scheduler.step(start_epoch)
+            aligned_lrs = [float(group['lr']) for group in optimizer.param_groups]
+            if any(not math.isclose(old, new, rel_tol=1e-8, abs_tol=1e-12)
+                   for old, new in zip(restored_lrs, aligned_lrs)):
+                raise ValueError(
+                    f'Resumed learning rate differs from epoch {start_epoch} '
+                    f'for model {index}: {restored_lrs} versus {aligned_lrs}')
 
     def save_model(self, epoch: int) -> None:
         if len(self._model) != len(self._opt):

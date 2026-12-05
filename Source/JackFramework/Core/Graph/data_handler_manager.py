@@ -85,6 +85,19 @@ class DataHandlerManager(UserDataloader):
         return self.training_dataloader if is_training else self.val_dataloader
 
     def set_epoch(self, epoch: int, is_training: bool) -> None:
+        """Advance sampler and optional epoch-aware dataset state.
+
+        推进采样器及可选的按 epoch 更新的数据集状态。
+
+        Args:
+            epoch: Current JF epoch. 当前 JF 轮次。
+            is_training: Select training or validation data. 选择训练或验证数据。
+        """
+        dataloader = self.get_dataloader(is_training)
+        if dataloader is not None:
+            callback = getattr(dataloader.dataset, 'set_epoch', None)
+            if callable(callback):
+                callback(epoch)
         if not self.__args.dist:
             return
         if is_training and self.__training_sampler is not None:

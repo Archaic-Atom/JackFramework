@@ -64,6 +64,7 @@ class InitProgram(object):
             'auto_save_num': args.auto_save_num,
             'sampleNum': args.sampleNum,
             'maxEpochs': args.maxEpochs,
+            'startEpoch': args.startEpoch,
             'batchSize': args.batchSize,
             'lr': args.lr,
             'pretrain': args.pretrain,

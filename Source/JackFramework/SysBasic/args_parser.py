@@ -93,6 +93,8 @@ class ArgsParser(object):
                             help='learning rate, e.g. 0.01, 0.001, 0.0001')
         parser.add_argument('--maxEpochs', type=int, default=sys_define.MAX_EPOCHS,
                             help='maximum training epochs')
+        parser.add_argument('--startEpoch', type=int, default=0,
+                            help='first epoch to run when resuming a checkpoint')
         return parser
 
     @staticmethod
