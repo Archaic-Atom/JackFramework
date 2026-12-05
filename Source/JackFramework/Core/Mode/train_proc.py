@@ -115,7 +115,7 @@ class TrainProc(MetaMode):
 
     def __training_loop(self) -> None:
         log.info('Start iteration!')
-        for epoch in range(self._args.startEpoch, self._args.maxEpochs):
+        for epoch in range(self._args.maxEpochs):
             self.__executor_training_proc(epoch)
             self.__executor_val_proc(epoch)
             if getattr(self._args, 'dist', False):
@@ -127,16 +127,7 @@ class TrainProc(MetaMode):
             self._save_model(epoch)
 
     def __preparation_proc(self) -> None:
-        start_epoch = self._args.startEpoch
-        if not 0 <= start_epoch < self._args.maxEpochs:
-            raise ValueError('startEpoch must be within [0, maxEpochs).')
-        saved_epoch = self._graph.restore_model()
-        if start_epoch:
-            if saved_epoch != start_epoch - 1:
-                raise ValueError(
-                    f'Checkpoint epoch {saved_epoch} does not precede '
-                    f'startEpoch {start_epoch}.')
-            self._graph.align_resume_scheduler(start_epoch)
+        self._graph.restore_model()
 
     def exec(self, rank: int = None) -> None:
         # Ensure distributed shutdown even if exceptions occur

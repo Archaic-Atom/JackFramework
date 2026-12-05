@@ -147,7 +147,6 @@ Common CLI flags
 | `--node_rank` | 0 | Rank of this node (0-based). |
 | `--batchSize` | 64 | Per-device batch size. |
 | `--maxEpochs` | 100 | Training epochs. |
-| `--startEpoch` | 0 | First epoch to run, using zero-based indexing. For a nonzero value, the checkpoint epoch must be `startEpoch - 1`. |
 | `--auto_save_num` | 1 | Checkpoint frequency (epochs). Set `0` to disable. |
 | `--trainListPath` / `--valListPath` | CSV | Dataset manifest paths. |
 | `--outputDir`, `--modelDir`, `--resultImgDir`, `--log` | ./Result/ | Output folders. |
@@ -155,19 +154,6 @@ Common CLI flags
 | `--dataloaderType` | `mapstyle` | `mapstyle` (Dataset + DataLoader + DistributedSampler, default) or `iterable` (IterableDataset, e.g. WebDataset; skips sampler/shuffle). |
 | `--dataloaderNum` | 8 | Number of DataLoader workers per rank. In `iterable` mode `persistent_workers=True` is hard-coded to avoid re-warmup at every epoch boundary. |
 | `--size_magnification` | 1 | Feature-map magnification factor (used by user modules). |
-
-To resume from a checkpoint saved at epoch 8, set `--startEpoch 9` and keep
-the original `--maxEpochs` and OneCycle settings. JackFramework checks that
-the restored optimizer learning rate matches the schedule at the resume point.
-从第 8 轮检查点续训时，用 `--startEpoch 9` 并保留原来的 `--maxEpochs` 和
-OneCycle 配置。JF 会核对恢复后的优化器学习率和续训位置是否一致。
-
-Map-style datasets may implement `set_epoch(epoch)`. JF calls it before each
-training or validation pass, then advances `DistributedSampler` when DDP is
-enabled. Keep the dataset length stable across epochs; this hook can rotate
-which physical samples occupy fixed indices without changing the progress bar.
-Map-style 数据集可实现 `set_epoch(epoch)`；JF 在每轮训练和验证前调用它，DDP
-同时更新 `DistributedSampler`。跨轮长度须保持固定，可只轮换固定索引对应的物理样本。
 
 ## Observability & Logging
 - TensorBoard writes to `--log`; launch with `tensorboard --logdir <log_dir>`.
